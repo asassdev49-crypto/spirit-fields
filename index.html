@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#063729" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>SPIRITFIELDS — Staff Chat &amp; Live Meeting</title>
+  <link rel="manifest" href="./manifest.json" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link rel="stylesheet" href="./css/styles.css" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            serif: ['Playfair Display', 'serif'],
+          },
+          colors: {
+            spirit: {
+              950: '#041f18',
+              900: '#063729',
+              800: '#0a4d3a',
+              700: '#0f664d',
+              100: '#e6f4f0',
+              50: '#f3faf8',
+            },
+            gold: {
+              500: '#d97706',
+              400: '#f59e0b',
+              300: '#fcd34d',
+            }
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans antialiased h-dvh overflow-hidden flex flex-col">
+
+  <!-- Toast Banner -->
+  <div id="toast-container" class="fixed top-4 right-4 z-[60] flex flex-col gap-2 pointer-events-none max-w-xs"></div>
+
+  <!-- App Shell -->
+  <div class="flex-1 flex w-full h-full max-w-[1500px] mx-auto bg-white shadow-2xl overflow-hidden relative">
+
+    <!-- ==================== SIDEBAR ==================== -->
+    <aside id="sidebar" class="w-full md:w-[360px] lg:w-[400px] bg-white border-r border-slate-200 flex flex-col h-full z-20 pb-16 md:pb-0">
+      <!-- Brand Header -->
+      <div class="bg-spirit-900 text-white px-4 py-3.5 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-gold-400 to-amber-600 text-spirit-950 flex items-center justify-center font-bold text-lg shrink-0 shadow">
+            <i class="fa-solid fa-dove"></i>
+          </div>
+          <div class="min-w-0">
+            <h1 class="font-serif font-bold tracking-wide text-lg leading-tight truncate">SPIRITFIELDS</h1>
+            <p class="text-xs text-emerald-200 truncate">
+              Room: <span id="sidebar-room-code" class="font-mono font-bold text-gold-300">STAFF-MAIN</span>
+              • <span id="sync-mode-label" class="text-emerald-300">Local</span>
+            </p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" onclick="openShareModal()" title="Room & Invite Link" class="p-2.5 rounded-xl bg-spirit-800 hover:bg-spirit-700 text-gold-300 text-xs font-semibold transition">
+            <i class="fa-solid fa-share-nodes"></i>
+          </button>
+          <button type="button" onclick="openMeetingModal()" title="Join Live Meeting" class="px-3 py-2 rounded-xl bg-gold-400 hover:bg-gold-300 text-spirit-950 text-xs font-bold transition flex items-center gap-1.5 shadow">
+            <i class="fa-solid fa-video"></i>
+            <span>Call</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Staff Profile Switcher -->
+      <div class="bg-spirit-50 px-4 py-2.5 border-b border-emerald-900/10 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div id="user-avatar" class="w-9 h-9 rounded-full bg-spirit-800 text-white flex items-center justify-center font-bold text-xs shrink-0">
+            PK
+          </div>
+          <div class="min-w-0">
+            <select id="user-select" onchange="changeUser(this.value)" class="bg-transparent font-semibold text-sm text-spirit-900 focus:outline-none cursor-pointer truncate max-w-[190px]">
+              <option value="Pastor Kwame">Pastor Kwame (Host)</option>
+              <option value="Sister Abena">Sister Abena (Worship)</option>
+              <option value="Brother Kofi">Brother Kofi (Media)</option>
+              <option value="Elder Mensah">Elder Mensah (Admin)</option>
+              <option value="Staff Member">Staff Member</option>
+            </select>
+            <p class="text-[11px] text-slate-500">Active Staff Member</p>
+          </div>
+        </div>
+        <button type="button" onclick="openShareModal()" class="text-xs font-semibold text-spirit-800 bg-white border border-slate-200 hover:bg-amber-50 px-2.5 py-1 rounded-lg shrink-0">
+          Invite
+        </button>
+      </div>
+
+      <!-- Channels -->
+      <div class="flex-1 overflow-y-auto divide-y divide-slate-100" id="channel-list"></div>
+
+      <!-- Hardcoded Flyer Card (Always Accessible) -->
+      <div id="sidebar-flyer-slot" class="p-3 bg-slate-50 border-t border-slate-200"></div>
+    </aside>
+
+    <!-- ==================== CHAT & MEETING MAIN PANEL ==================== -->
+    <main id="chat-panel" class="hidden md:flex flex-1 flex-col h-full bg-slate-50 relative pb-16 md:pb-0">
+      <!-- Top Channel Bar -->
+      <header class="bg-white border-b border-slate-200 px-4 py-3 flex items-center justify-between gap-2 shadow-2xs z-10">
+        <div class="flex items-center gap-3 min-w-0">
+          <button type="button" onclick="showMobileSidebar(true)" class="md:hidden p-2 -ml-1 rounded-full hover:bg-slate-100 text-slate-700">
+            <i class="fa-solid fa-arrow-left"></i>
+          </button>
+          <div id="header-icon" class="w-10 h-10 rounded-full bg-spirit-100 text-spirit-800 flex items-center justify-center text-base shrink-0">
+            <i class="fa-solid fa-users"></i>
+          </div>
+          <div class="min-w-0">
+            <h2 id="header-title" class="font-bold text-slate-900 text-sm sm:text-base truncate">Staff &amp; Fellowship</h2>
+            <p id="header-desc" class="text-xs text-slate-500 truncate">Team coordination &amp; prayer notes</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <button type="button" onclick="openFlyerModal()" class="px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold flex items-center gap-1.5 transition">
+            <i class="fa-solid fa-image"></i>
+            <span class="hidden sm:inline">Flyer</span>
+          </button>
+          <button type="button" onclick="openMeetingModal()" class="px-3.5 py-2 rounded-xl bg-spirit-800 hover:bg-spirit-700 text-white text-xs sm:text-sm font-bold flex items-center gap-2 shadow transition">
+            <span class="w-2 h-2 rounded-full bg-red-400 animate-ping"></span>
+            <i class="fa-solid fa-video"></i>
+            <span>Join Meeting</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Live Call Banner -->
+      <div class="bg-gradient-to-r from-spirit-950 via-spirit-900 to-spirit-800 text-white px-4 py-2 flex items-center justify-between gap-2 text-xs sm:text-sm">
+        <div class="flex items-center gap-2 truncate">
+          <span class="px-2 py-0.5 rounded-full bg-red-600 text-[10px] font-bold uppercase tracking-wider shrink-0">LIVE ROOM</span>
+          <span class="truncate">Staff Prayer &amp; Briefing Call • <strong id="banner-room-code" class="font-mono text-gold-300">STAFF-MAIN</strong></span>
+        </div>
+        <button type="button" onclick="openMeetingModal()" class="px-3 py-1 rounded-lg bg-gold-400 hover:bg-gold-300 text-spirit-950 font-bold text-xs shrink-0 transition">
+          Join Now
+        </button>
+      </div>
+
+      <!-- Messages Feed -->
+      <div id="messages-feed" class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-3.5 chat-wallpaper"></div>
+
+      <!-- Message Composer -->
+      <footer class="bg-white border-t border-slate-200 p-3">
+        <form onsubmit="handleSendMessage(event)" class="flex items-center gap-2 max-w-4xl mx-auto">
+          <button type="button" onclick="postMeetingInviteCard()" title="Post Joinable Meeting Card" class="p-3 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 transition shrink-0">
+            <i class="fa-solid fa-video"></i>
+          </button>
+          <input
+            id="message-input"
+            type="text"
+            placeholder="Write a message to staff..."
+            autocomplete="off"
+            class="flex-1 bg-slate-100 focus:bg-white border border-transparent focus:border-spirit-700 rounded-2xl px-4 py-2.5 text-sm focus:outline-none transition"
+          />
+          <button type="submit" class="p-3.5 rounded-full bg-spirit-800 hover:bg-spirit-700 text-white shadow transition shrink-0">
+            <i class="fa-solid fa-paper-plane text-sm"></i>
+          </button>
+        </form>
+      </footer>
+    </main>
+
+    <!-- Mobile Bottom Bar -->
+    <nav class="md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 px-2 py-1.5 flex items-center justify-around z-30">
+      <button type="button" id="mnav-general" onclick="selectChannel('general')" class="flex flex-col items-center py-1 px-2 text-spirit-900 font-bold text-[10px] flex-1">
+        <i class="fa-solid fa-comments text-base mb-0.5"></i>
+        <span>Chat</span>
+      </button>
+      <button type="button" id="mnav-meetings" onclick="selectChannel('meetings')" class="flex flex-col items-center py-1 px-2 text-slate-500 font-medium text-[10px] flex-1">
+        <i class="fa-solid fa-calendar-check text-base mb-0.5"></i>
+        <span>Invites</span>
+      </button>
+      <button type="button" onclick="openMeetingModal()" class="flex flex-col items-center py-1 px-2 text-emerald-700 font-bold text-[10px] flex-1">
+        <i class="fa-solid fa-video text-base mb-0.5"></i>
+        <span>Live Call</span>
+      </button>
+      <button type="button" onclick="openFlyerModal()" class="flex flex-col items-center py-1 px-2 text-amber-700 font-bold text-[10px] flex-1">
+        <i class="fa-solid fa-image text-base mb-0.5"></i>
+        <span>Flyer</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ==================== LIVE MEETING CALL MODAL ==================== -->
+  <div id="meeting-modal" class="hidden fixed inset-0 bg-slate-950 z-50 flex flex-col text-white">
+    <div class="bg-spirit-950 px-4 py-3 border-b border-white/10 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span class="px-2 py-0.5 rounded-full bg-red-600 text-[10px] font-bold uppercase animate-pulse shrink-0">LIVE</span>
+        <div class="min-w-0">
+          <h3 class="font-bold text-sm sm:text-base truncate">SPIRITFIELDS Live Meeting</h3>
+          <p class="text-xs text-emerald-300 truncate">
+            Room: <span id="meeting-room-label" class="font-mono text-gold-300">STAFF-MAIN</span> • <span id="meeting-timer">00:00:00</span>
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <a id="meeting-external-link" href="#" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold text-gold-300 border border-white/15">
+          Open in Browser Tab
+        </a>
+        <button type="button" onclick="closeMeetingModal()" class="px-3.5 py-1.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs sm:text-sm font-bold">
+          Leave Call
+        </button>
+      </div>
+    </div>
+
+    <div class="flex-1 flex overflow-hidden">
+      <!-- Live Jitsi Video/Audio Stage -->
+      <div id="meeting-stage" class="flex-1 bg-black relative"></div>
+
+      <!-- Side Chat Inside Meeting (Desktop) -->
+      <div class="hidden lg:flex w-80 bg-spirit-950/90 border-l border-white/10 flex-col">
+        <div class="p-3.5 border-b border-white/10 font-bold text-xs uppercase tracking-wider text-emerald-200">
+          Room Chat
+        </div>
+        <div id="meeting-side-chat" class="flex-1 p-3.5 overflow-y-auto space-y-2.5 text-xs"></div>
+        <form onsubmit="handleMeetingSideSend(event)" class="p-3 border-t border-white/10 flex gap-2">
+          <input id="meeting-side-input" type="text" placeholder="Message room..." class="flex-1 bg-white/10 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-400 focus:outline-none" />
+          <button type="submit" class="px-3 py-2 rounded-xl bg-gold-400 text-spirit-950 font-bold text-xs">Send</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== HARDCODED FLYER MODAL ==================== -->
+  <div id="flyer-modal" onclick="closeModal('flyer-modal')" class="hidden fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div onclick="event.stopPropagation()" class="max-w-md w-full space-y-3">
+      <div id="flyer-modal-body"></div>
+      <div class="flex gap-2">
+        <button type="button" onclick="closeModal('flyer-modal'); openMeetingModal();" class="flex-1 py-2.5 rounded-xl bg-gold-400 hover:bg-gold-300 text-spirit-950 font-bold text-sm shadow">
+          Join Live Meeting
+        </button>
+        <button type="button" onclick="closeModal('flyer-modal')" class="px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-sm font-semibold">
+          Close
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SHARE & ROOM CODE MODAL ==================== -->
+  <div id="share-modal" onclick="closeModal('share-modal')" class="hidden fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div onclick="event.stopPropagation()" class="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-200">
+      <div class="bg-spirit-900 text-white px-6 py-4 flex items-center justify-between">
+        <h3 class="font-bold text-lg">Room Code &amp; Invite Link</h3>
+        <button type="button" onclick="closeModal('share-modal')" class="p-1.5 rounded-full hover:bg-spirit-800 text-slate-300">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <div>
+          <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Active Room Code</label>
+          <div class="flex gap-2">
+            <input id="room-input" type="text" class="flex-1 px-3.5 py-2 rounded-xl border border-slate-300 font-mono text-sm font-bold uppercase text-spirit-900" />
+            <button type="button" onclick="switchRoomCode()" class="px-4 py-2 rounded-xl bg-spirit-800 hover:bg-spirit-700 text-white text-xs font-bold">
+              Switch
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Shareable Room Link</label>
+          <div class="flex gap-2 bg-slate-100 p-2 rounded-xl border border-slate-200">
+            <input id="share-url-input" type="text" readonly class="flex-1 bg-transparent text-xs font-mono text-slate-700 focus:outline-none" />
+            <button type="button" onclick="copyShareUrl()" class="px-3 py-1.5 rounded-lg bg-spirit-800 text-white text-xs font-bold">
+              Copy
+            </button>
+          </div>
+        </div>
+
+        <button type="button" onclick="nativeShare()" class="w-full py-2.5 rounded-xl bg-gold-400 hover:bg-gold-300 text-spirit-950 font-bold text-xs shadow">
+          Share Invite Link
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="./js/config.js"></script>
+  <script src="./js/state.js"></script>
+  <script src="./js/render.js"></script>
+  <script src="./js/meeting.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
